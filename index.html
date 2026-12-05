@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ghi chú Cloud (Phân quyền)</title>
+    <style>
+        * { box-sizing: border-box; font-family: 'Segoe UI', Roboto, sans-serif; }
+        body {
+            background: linear-gradient(145deg, #f5f7fa 0%, #e9edf5 100%);
+            min-height: 100vh; margin: 0; padding: 20px;
+            display: flex; justify-content: center; align-items: center;
+        }
+        .container {
+            max-width: 900px; width: 100%; background: white;
+            border-radius: 28px; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.25);
+            padding: 30px; position: relative;
+        }
+        
+        /* Thanh trạng thái Admin */
+        .admin-bar {
+            position: absolute; top: 20px; right: 30px;
+            font-size: 0.9rem; display: flex; gap: 10px; align-items: center;
+        }
+        .btn-auth {
+            background: #e2e8f0; border: none; padding: 8px 16px;
+            border-radius: 20px; cursor: pointer; font-weight: 600; color: #475569;
+            transition: 0.2s;
+        }
+        .btn-auth:hover { background: #cbd5e1; }
+        .btn-auth.logged-in { background: #10b981; color: white; }
+
+        h1 {
+            font-size: 2rem; font-weight: 600; color: #1e293b;
+            margin-top: 0; margin-bottom: 20px;
+            display: flex; align-items: center; gap: 10px;
+        }
+        h1 span {
+            background: #3b82f6; color: white; font-size: 1rem;
+            padding: 4px 12px; border-radius: 40px; font-weight: 500;
+        }
+        
+        /* Khu vực nhập liệu (mặc định ẩn) */
+        .input-area {
+            display: none; /* Ẩn với người xem */
+            flex-direction: column; gap: 14px;
+            margin-bottom: 28px; background: #f8fafc;
+            padding: 22px; border-radius: 24px; border: 1px solid #e2e8f0;
+            animation: fadeIn 0.3s ease;
+        }
+        .input-area.active { display: flex; } /* Hiện khi là Admin */
+        
+        .row { display: flex; flex-wrap: wrap; gap: 14px; }
+        .row > * { flex: 1 1 200px; }
+        label {
+            font-size: 0.85rem; font-weight: 600; color: #475569;
+            display: block; margin-bottom: 6px;
+        }
+        input, textarea {
+            width: 100%; padding: 12px 16px;
+            border: 1.5px solid #cbd5e1; border-radius: 16px;
+            font-size: 1rem; background: white; outline: none;
+            transition: 0.2s;
+        }
+        input:focus, textarea:focus {
+            border-color: #10b981;
+            box-shadow: 0 0 0 4px rgba(16,185,129,0.15);
+        }
+        textarea { resize: vertical; min-height: 90px; }
+        .btn-primary {
+            background: #10b981; border: 1px solid #059669; color: white;
+            font-weight: 600; padding: 14px 22px; border-radius: 40px;
+            font-size: 1rem; cursor: pointer; transition: 0.2s;
+            display: inline-flex; align-items: center; justify-content: center;
+            gap: 8px;
+        }
+        .btn-primary:hover { background: #059669; transform: translateY(-1px); }
+        .btn-primary:disabled { background: #9ca3af; border-color: #9ca3af; cursor: not-allowed; }
+
+        .notes-header {
+            display: flex; justify-content: space-between; align-items: center;
+            margin-bottom: 16px; flex-wrap: wrap;
+        }
+        .notes-header h2 {
+            font-size: 1.4rem; font-weight: 600; color: #0f172a; margin: 0;
+        }
+        .note-count {
+            background: #e2e8f0; color: #334155;
+            padding: 4px 14px; border-radius: 30px;
+            font-size: 0.9rem; font-weight: 600;
+        }
+        .notes-list {
+            display: flex; flex-direction: column; gap: 12px;
+            max-height: 450px; overflow-y: auto; padding-right: 6px;
+        }
+        .note-item {
+            background: #ffffff; border: 1px solid #e9eef3;
+            border-radius: 20px; padding: 18px 20px;
+            display: flex; justify-content: space-between;
+            align-items: flex-start; gap: 16px;
+            animation: fadeIn 0.25s ease;
+        }
+        .note-item:hover { border-color: #bdd3eb; }
+        .note-content { flex: 1; word-break: break-word; }
+        .note-time {
+            font-size: 0.8rem; font-weight: 600; color: #3b82f6;
+            background: #eef4ff; display: inline-block;
+            padding: 4px 12px; border-radius: 40px; margin-bottom: 10px;
+        }
+        .note-text {
+            font-size: 1rem; color: #1e293b; line-height: 1.5;
+            margin: 0; white-space: pre-wrap;
+        }
+        .delete-btn {
+            background: transparent; border: none; color: #94a3b8;
+            font-size: 1.4rem; line-height: 1; cursor: pointer;
+            padding: 6px 10px; border-radius: 30px; transition: 0.2s;
+            flex-shrink: 0; display: none; /* Mặc định ẩn */
+        }
+        .delete-btn.active { display: block; } /* Hiện khi là Admin */
+        .delete-btn:hover { background: #fee2e2; color: #dc2626; }
+        
+        .empty-state {
+            text-align: center; color: #94a3b8; padding: 40px 20px;
+            border: 2px dashed #e2e8f0; border-radius: 24px;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .loading {
+            text-align: center; color: #3b82f6; padding: 20px;
+            font-weight: 500;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <!-- Nút đăng nhập/đăng xuất -->
+    <div class="admin-bar">
+        <span id="roleLabel" style="color:#64748b; font-weight:600;">👀 Chế độ Xem</span>
+        <button class="btn-auth" id="authBtn">Đăng nhập Admin</button>
+    </div>
+
+    <h1>📝 Ghi chú <span>Cloud</span></h1>
+
+    <!-- Form nhập (Sẽ bị ẩn nếu không phải Admin) -->
+    <div class="input-area" id="inputArea">
+        <div class="row">
+            <div>
+                <label for="noteDate">📅 Ngày</label>
+                <input type="date" id="noteDate">
+            </div>
+            <div>
+                <label for="noteTime">⏰ Giờ</label>
+                <input type="time" id="noteTime">
+            </div>
+        </div>
+        <div>
+            <label for="noteContent">✏️ Nội dung ghi chú</label>
+            <textarea id="noteContent" placeholder="Nhập nội dung bạn muốn ghi lại..."></textarea>
+        </div>
+        <button class="btn-primary" id="addBtn" type="button" disabled>
+            <span id="btnText">＋ Thêm ghi chú</span>
+        </button>
+    </div>
+
+    <div class="notes-header">
+        <h2>📋 Danh sách ghi chú</h2>
+        <span class="note-count" id="noteCount">Đang tải...</span>
+    </div>
+    <div class="notes-list" id="notesList">
+        <div class="loading">Đang kết nối tới máy chủ...</div>
+    </div>
+</div>
+
+<!-- Thư viện Firebase -->
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+
+<script>
+(function() {
+    'use strict';
+
+    // ==============================================================
+    // 1. CẤU HÌNH CỦA BẠN
+    // ==============================================================
+    // Thay link Database của bạn vào đây
+    const DATABASE_URL = "https://tao100k-default-rtdb.asia-southeast1.firebasedatabase.app/";
+    
+    // Đặt mật khẩu Admin ở đây (Chỉ người có pass này mới sửa được)
+    const ADMIN_PASSWORD = "QuangBadboi"; 
+
+    // ==============================================================
+    // 2. KHỞI TẠO BIẾN
+    // ==============================================================
+    const noteDate    = document.getElementById('noteDate');
+    const noteTime    = document.getElementById('noteTime');
+    const noteContent = document.getElementById('noteContent');
+    const addBtn      = document.getElementById('addBtn');
+    const btnText     = document.getElementById('btnText');
+    const notesList   = document.getElementById('notesList');
+    const noteCount   = document.getElementById('noteCount');
+    
+    const authBtn     = document.getElementById('authBtn');
+    const roleLabel   = document.getElementById('roleLabel');
+    const inputArea   = document.getElementById('inputArea');
+
+    let database = null;
+    let notesRef = null;
+    let isConnected = false;
+    let isAdmin = false; // Mặc định là người xem
+
+    // Kiểm tra xem đã đăng nhập trước đó chưa (lưu trong session)
+    if (sessionStorage.getItem('isAdmin') === 'true') {
+        isAdmin = true;
+    }
+
+    // ==============================================================
+    // 3. CÁC HÀM XỬ LÝ GIAO DIỆN
+    // ==============================================================
+    function updateUIRole() {
+        if (isAdmin) {
+            roleLabel.textContent = "🔑 Chế độ Admin";
+            roleLabel.style.color = "#10b981";
+            authBtn.textContent = "Đăng xuất";
+            authBtn.classList.add('logged-in');
+            inputArea.classList.add('active');
+        } else {
+            roleLabel.textContent = "👀 Chế độ Xem";
+            roleLabel.style.color = "#64748b";
+            authBtn.textContent = "Đăng nhập Admin";
+            authBtn.classList.remove('logged-in');
+            inputArea.classList.remove('active');
+        }
+        
+        // Cập nhật lại các nút Xóa (chỉ hiện khi là Admin)
+        const deleteBtns = document.querySelectorAll('.delete-btn');
+        deleteBtns.forEach(btn => {
+            if (isAdmin) btn.classList.add('active');
+            else btn.classList.remove('active');
+        });
+    }
+
+    // Xử lý sự kiện click nút Đăng nhập/Đăng xuất
+    authBtn.addEventListener('click', function() {
+        if (isAdmin) {
+            // Đăng xuất
+            isAdmin = false;
+            sessionStorage.removeItem('isAdmin');
+            updateUIRole();
+        } else {
+            // Đăng nhập
+            let pass = prompt("Nhập mật khẩu Admin để sửa ghi chú:");
+            if (pass === ADMIN_PASSWORD) {
+                isAdmin = true;
+                sessionStorage.setItem('isAdmin', 'true');
+                updateUIRole();
+            } else if (pass !== null) {
+                alert("Sai mật khẩu!");
+            }
+        }
+    });
+
+    // ==============================================================
+    // 4. CÁC HÀM XỬ LÝ FIREBASE
+    // ==============================================================
+    function escapeHtml(text) {
+        var div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+
+    function formatDateTime(dateStr, timeStr) {
+        if (!dateStr && !timeStr) return '⏱️ Không có thời gian';
+        var result = '';
+        if (dateStr) {
+            var p = dateStr.split('-');
+            result = (p.length === 3) ? (p[2] + '/' + p[1] + '/' + p[0]) : dateStr;
+        }
+        if (timeStr) {
+            if (result) result += ' · ';
+            result += timeStr;
+        }
+        return result || '⏱️ Không có thời gian';
+    }
+
+    function setDefaultDateTime() {
+        var now = new Date();
+        if (!noteDate.value) {
+            noteDate.value = now.getFullYear() + '-' +
+                String(now.getMonth() + 1).padStart(2, '0') + '-' +
+                String(now.getDate()).padStart(2, '0');
+        }
+        if (!noteTime.value) {
+            noteTime.value = String(now.getHours()).padStart(2, '0') + ':' +
+                String(now.getMinutes()).padStart(2, '0');
+        }
+    }
+
+    function initFirebase() {
+        if (DATABASE_URL.includes("ten-du-an-cua-ban")) {
+            alert("LỖI: Bạn chưa thay link Database URL của Firebase vào code!");
+            notesList.innerHTML = '<div class="empty-state" style="color:red">Vui lòng thay DATABASE_URL trong code.</div>';
+            return;
+        }
+
+        try {
+            firebase.initializeApp({ databaseURL: DATABASE_URL });
+            database = firebase.database();
+            notesRef = database.ref('notes');
+            
+            // Lắng nghe sự thay đổi
+            notesRef.on('value', function(snapshot) {
+                isConnected = true;
+                addBtn.disabled = false;
+                btnText.innerHTML = '＋ Thêm ghi chú';
+                
+                var data = snapshot.val();
+                var notesArray = [];
+                
+                if (data) {
+                    for (var key in data) {
+                        if (data.hasOwnProperty(key)) {
+                            notesArray.push({
+                                key: key,
+                                date: data[key].date,
+                                time: data[key].time,
+                                content: data[key].content,
+                                createdAt: data[key].createdAt
+                            });
+                        }
+                    }
+                }
+                renderNotes(notesArray);
+            }, function(error) {
+                console.error(error);
+                notesList.innerHTML = '<div class="empty-state" style="color:red">Lỗi kết nối Firebase. Kiểm tra lại Rules.</div>';
+            });
+
+        } catch (e) {
+            console.error("Firebase Error:", e);
+            alert("Lỗi khởi tạo Firebase.");
+        }
+    }
+
+    function renderNotes(sorted) {
+        noteCount.textContent = sorted.length + ' ghi chú';
+
+        if (sorted.length === 0) {
+            notesList.innerHTML = '<div class="empty-state">✨ Chưa có ghi chú nào.</div>';
+            return;
+        }
+
+        sorted.sort(function(a, b) {
+            return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+        });
+
+        var html = '';
+        sorted.forEach(function(note) {
+            html +=
+                '<div class="note-item">' +
+                    '<div class="note-content">' +
+                        '<div class="note-time">' + escapeHtml(formatDateTime(note.date, note.time)) + '</div>' +
+                        '<p class="note-text">' + escapeHtml(note.content) + '</p>' +
+                    '</div>' +
+                    '<button type="button" class="delete-btn ' + (isAdmin ? 'active' : '') + '" data-key="' + note.key + '" title="Xóa">✕</button>' +
+                '</div>';
+        });
+
+        notesList.innerHTML = html;
+
+        var btns = notesList.querySelectorAll('.delete-btn');
+        for (var i = 0; i < btns.length; i++) {
+            btns[i].addEventListener('click', function(e) {
+                var key = e.currentTarget.getAttribute('data-key');
+                deleteNote(key);
+            });
+        }
+    }
+
+    function addNote() {
+        if (!isAdmin) return; // Chặn nếu không phải admin
+        if (!isConnected || !notesRef) return;
+
+        var date = (noteDate.value || '').trim();
+        var time = (noteTime.value || '').trim();
+        var content = (noteContent.value || '').trim();
+
+        if (!content) {
+            alert('Vui lòng nhập nội dung ghi chú!');
+            noteContent.focus();
+            return;
+        }
+
+        var newNote = {
+            date: date,
+            time: time,
+            content: content,
+            createdAt: new Date().toISOString()
+        };
+
+        addBtn.disabled = true;
+        btnText.innerHTML = 'Đang lưu...';
+
+        notesRef.push(newNote).then(function() {
+            noteContent.value = '';
+            noteContent.focus();
+            addBtn.disabled = false;
+            btnText.innerHTML = '＋ Thêm ghi chú';
+        }).catch(function(error) {
+            alert("Lỗi khi lưu: " + error.message);
+            addBtn.disabled = false;
+            btnText.innerHTML = '＋ Thêm ghi chú';
+        });
+    }
+
+    function deleteNote(key) {
+        if (!isAdmin) return; // Chặn nếu không phải admin
+        if (!notesRef) return;
+        if (confirm("Bạn có chắc muốn xóa ghi chú này?")) {
+            notesRef.child(key).remove();
+        }
+    }
+
+    // ==============================================================
+    // 5. CHẠY ỨNG DỤNG
+    // ==============================================================
+    function init() {
+        setDefaultDateTime();
+        updateUIRole();
+        
+        addBtn.addEventListener('click', addNote);
+        noteContent.addEventListener('keydown', function(e) {
+            if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                e.preventDefault();
+                addNote();
+            }
+        });
+
+        initFirebase();
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+    } else {
+        init();
+    }
+})();
+</script>
+</body>
+</html>
